@@ -59,3 +59,42 @@ export const CHARSET_LIST: CharsetDefinition[] = [
   BUILTIN_CHARSETS.matrix,
   BUILTIN_CHARSETS.braille,
 ];
+
+/**
+ * Unicode Braille dot bit masks for a 2-column by 4-row sub-cell grid.
+ * Row-major order: [row][col]
+ *   (0,0)=0x01  (1,0)=0x08
+ *   (0,1)=0x02  (1,1)=0x10
+ *   (0,2)=0x04  (1,2)=0x20
+ *   (0,3)=0x40  (1,3)=0x80
+ */
+export const BRAILLE_DOT_BITS: readonly (readonly [number, number])[] = [
+  [0x01, 0x08],
+  [0x02, 0x10],
+  [0x04, 0x20],
+  [0x40, 0x80],
+] as const;
+
+export const BRAILLE_UNICODE_BASE = 0x2800;
+
+/**
+ * Encode a 2x4 boolean matrix (4 rows x 2 cols) into a single Unicode Braille character.
+ */
+export function encodeBrailleCell(dots: readonly (readonly [boolean, boolean])[]): string {
+  let mask = 0;
+  for (let row = 0; row < 4; row++) {
+    const r = dots[row];
+    if (!r) continue;
+    if (r[0]) mask |= BRAILLE_DOT_BITS[row][0];
+    if (r[1]) mask |= BRAILLE_DOT_BITS[row][1];
+  }
+  return String.fromCharCode(BRAILLE_UNICODE_BASE + mask);
+}
+
+/**
+ * Encode an 8-bit Braille bitmask directly into a Unicode Braille character.
+ */
+export function encodeBrailleMask(mask: number): string {
+  return String.fromCharCode(BRAILLE_UNICODE_BASE + (mask & 0xff));
+}
+
