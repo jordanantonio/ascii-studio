@@ -48,3 +48,27 @@ export function computeNormalizedLuminance(
 ): number {
   return computeLuminance(r, g, b, mode) / 255;
 }
+
+/**
+ * Apply gamma correction to a [0, 255] luminance value.
+ * Gamma > 1 brightens midtones; gamma < 1 darkens midtones.
+ */
+export function applyGamma(luminance: number, gamma: number): number {
+  const safeGamma = clamp(gamma, 0.1, 5.0);
+  const normalized = clamp(luminance, 0, 255) / 255;
+  return clamp(Math.pow(normalized, 1 / safeGamma) * 255, 0, 255);
+}
+
+/**
+ * Build a 256-entry lookup table for fast per-pixel gamma tone mapping.
+ */
+export function buildGammaLut(gamma: number): Uint8Array {
+  const lut = new Uint8Array(256);
+  const safeGamma = clamp(gamma, 0.1, 5.0);
+  const invGamma = 1 / safeGamma;
+  for (let i = 0; i < 256; i++) {
+    lut[i] = Math.round(clamp(Math.pow(i / 255, invGamma) * 255, 0, 255));
+  }
+  return lut;
+}
+
