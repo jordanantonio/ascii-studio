@@ -84,3 +84,72 @@ export function extractLuminanceMap(
   }
   return lum;
 }
+
+export interface SobelResult {
+  magnitude: Float32Array;
+  angle: Float32Array;
+}
+
+/**
+ * Compute 3x3 Sobel gradient magnitude and direction (radians) over a luminance map.
+ */
+export function computeSobel(
+  luminance: Float32Array,
+  width: number,
+  height: number
+): SobelResult {
+  const magnitude = new Float32Array(width * height);
+  const angle = new Float32Array(width * height);
+
+  if (width < 3 || height < 3) {
+    return { magnitude, angle };
+  }
+
+  for (let y = 1; y < height - 1; y++) {
+    const rowUp = (y - 1) * width;
+    const rowMid = y * width;
+    const rowDown = (y + 1) * width;
+
+    for (let x = 1; x < width - 1; x++) {
+      const tl = luminance[rowUp + x - 1];
+      const tc = luminance[rowUp + x];
+      const tr = luminance[rowUp + x + 1];
+      const ml = luminance[rowMid + x - 1];
+      const mr = luminance[rowMid + x + 1];
+      const bl = luminance[rowDown + x - 1];
+      const bc = luminance[rowDown + x];
+      const br = luminance[rowDown + x + 1];
+
+      const gx = -tl + tr - 2 * ml + 2 * mr - bl + br;
+      const gy = -tl - 2 * tc - tr + bl + 2 * bc + br;
+
+      const idx = rowMid + x;
+      magnitude[idx] = clamp(Math.sqrt(gx * gx + gy * gy) * 0.5, 0, 255);
+      angle[idx] = Math.atan2(gy, gx);
+    }
+  }
+
+  return { magnitude, angle };
+}
+
+/**
+ * Map a Sobel gradient angle (in radians) to a directional ASCII edge glyph.
+ * Note: the edge runs perpendicular to the gradient direction.
+ */
+export function sobelAngleToChar(angleRad: number): string {
+  // Normalize angle to [0, PI)
+  let deg = ((angleRad * 180) / Math.PI + 180) % 180;
+  if (deg < 0) deg += 180;
+
+  if (deg < 22.5 || deg >= 157.5) {
+    return '|'; // horizontal gradient -> vertical edge
+  }
+  if (deg < 67.5) {
+    return '/';
+  }
+  if (deg < 112.5) {
+    return '-'; // vertical gradient -> horizontal edge
+  }
+  return '\\';
+}
+
