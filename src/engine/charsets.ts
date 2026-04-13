@@ -98,3 +98,28 @@ export function encodeBrailleMask(mask: number): string {
   return String.fromCharCode(BRAILLE_UNICODE_BASE + (mask & 0xff));
 }
 
+/**
+ * Resolve the active character array for a CharsetId + custom string.
+ * Uses Array.from to safely handle multi-byte Unicode glyphs.
+ */
+export function resolveCharsetChars(charset: CharsetId, customCharset?: string): string[] {
+  if (charset === 'custom') {
+    const cleaned = customCharset && customCharset.length >= 2 ? customCharset : ' .#@';
+    return Array.from(cleaned);
+  }
+  return Array.from(BUILTIN_CHARSETS[charset].chars);
+}
+
+/**
+ * Map a luminance value in [0, 255] to a character in the provided ramp.
+ * Ramp index 0 corresponds to darkest (0), last index to brightest (255).
+ */
+export function mapLuminanceToChar(luminance: number, ramp: readonly string[]): string {
+  if (ramp.length === 0) return ' ';
+  if (ramp.length === 1) return ramp[0];
+  const clamped = luminance < 0 ? 0 : luminance > 255 ? 255 : luminance;
+  const idx = Math.round((clamped / 255) * (ramp.length - 1));
+  return ramp[idx];
+}
+
+
