@@ -153,3 +153,46 @@ export function sobelAngleToChar(angleRad: number): string {
   return '\\';
 }
 
+/**
+ * Apply Floyd-Steinberg error-diffusion dithering to a luminance map
+ * quantized to `levels` discrete steps (e.g., character ramp length or 2 for Braille).
+ */
+export function applyFloydSteinbergDither(
+  luminance: Float32Array,
+  width: number,
+  height: number,
+  levels: number = 2
+): Float32Array {
+  const out = new Float32Array(luminance);
+  const safeLevels = Math.max(2, Math.floor(levels));
+  const step = 255 / (safeLevels - 1);
+
+  for (let y = 0; y < height; y++) {
+    const rowOffset = y * width;
+    for (let x = 0; x < width; x++) {
+      const idx = rowOffset + x;
+      const oldVal = clamp(out[idx], 0, 255);
+      const newVal = Math.round(oldVal / step) * step;
+      out[idx] = newVal;
+
+      const error = oldVal - newVal;
+      if (x + 1 < width) {
+        out[idx + 1] += error * (7 / 16);
+      }
+      if (y + 1 < height) {
+        const nextRow = (y + 1) * width;
+        if (x > 0) {
+          out[nextRow + x - 1] += error * (3 / 16);
+        }
+        out[nextRow + x] += error * (5 / 16);
+        if (x + 1 < width) {
+          out[nextRow + x + 1] += error * (1 / 16);
+        }
+      }
+    }
+  }
+
+  return out;
+}
+
+
