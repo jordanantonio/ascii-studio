@@ -195,4 +195,44 @@ export function applyFloydSteinbergDither(
   return out;
 }
 
+export interface PreprocessedGrid {
+  adjusted: ImageBuffer;
+  luminance: Float32Array;
+  sobel?: SobelResult;
+}
+
+/**
+ * Run the full image preprocessing pipeline:
+ * 1. Color adjustments (brightness, contrast, saturation, gamma, invert)
+ * 2. Luminance extraction
+ * 3. Optional Sobel edge detection
+ * 4. Optional Floyd-Steinberg dithering
+ */
+export function preprocessImage(
+  source: ImageBuffer,
+  filters: FilterSettings,
+  luminanceMode: LuminanceMode,
+  quantizationLevels: number
+): PreprocessedGrid {
+  const adjusted = applyColorAdjustments(source, filters);
+  let luminance = extractLuminanceMap(adjusted, luminanceMode);
+
+  let sobel: SobelResult | undefined;
+  if (filters.edgeDetection) {
+    sobel = computeSobel(luminance, adjusted.width, adjusted.height);
+  }
+
+  if (filters.dithering && !filters.edgeDetection) {
+    luminance = applyFloydSteinbergDither(
+      luminance,
+      adjusted.width,
+      adjusted.height,
+      quantizationLevels
+    );
+  }
+
+  return { adjusted, luminance, sobel };
+}
+
+
 
