@@ -1,4 +1,9 @@
-import { mapLuminanceToChar, resolveCharsetChars } from './charsets';
+import {
+  BRAILLE_DOT_BITS,
+  encodeBrailleMask,
+  mapLuminanceToChar,
+  resolveCharsetChars,
+} from './charsets';
 import { hexToRgb, resolveBackgroundColor, resolveCellColor, rgbToHex } from './colors';
 import { preprocessImage, sobelAngleToChar } from './filters';
 import { clamp } from './luminance';
@@ -72,6 +77,101 @@ export function downsampleBuffer(
 }
 
 /**
+ * Convert an RGBA ImageBuffer into a high-resolution 2x4 Braille AsciiFrame.
+ * Each cell samples a 2x4 sub-pixel block and encodes lit dots as a Unicode Braille glyph.
+ */
+function convertImageToBraille(
+  source: ImageBuffer,
+  settings: RenderSettings,
+  cols: number,
+  rows: number
+): AsciiFrame {
+  const subW = cols * 2;
+  const subH = rows * 4;
+  const sampled = downsampleBuffer(source, subW, subH);
+  const { adjusted, luminance } = preprocessImage(
+    sampled,
+    settings.filters,
+    settings.luminanceMode,
+    2
+  );
+
+  const parsedMono = hexToRgb(settings.color.foreground);
+  const parsedDuoDark = hexToRgb(settings.color.duotoneDark);
+  const parsedDuoLight = hexToRgb(settings.color.duotoneLight);
+  const background = resolveBackgroundColor(settings.color);
+
+  const cells: AsciiCell[] = new Array(cols * rows);
+  const threshold = 128;
+
+  for (let row = 0; row < rows; row++) {
+    const baseSubY = row * 4;
+    for (let col = 0; col < cols; col++) {
+      const baseSubX = col * 2;
+      let mask = 0;
+      let rSum = 0;
+      let gSum = 0;
+      let bSum = 0;
+      let lumSum = 0;
+
+      for (let dy = 0; dy < 4; dy++) {
+        const sy = baseSubY + dy;
+        const rowOffset = sy * subW;
+        for (let dx = 0; dx < 2; dx++) {
+          const sx = baseSubX + dx;
+          const idx = rowOffset + sx;
+          const lum = luminance[idx];
+          lumSum += lum;
+
+          if (lum >= threshold) {
+            mask |= BRAILLE_DOT_BITS[dy][dx];
+          }
+
+          const px = idx * 4;
+          rSum += adjusted.data[px];
+          gSum += adjusted.data[px + 1];
+          bSum += adjusted.data[px + 2];
+        }
+      }
+
+      const avgR = Math.round(rSum / 8);
+      const avgG = Math.round(gSum / 8);
+      const avgB = Math.round(bSum / 8);
+      const avgLum = lumSum / 8;
+
+      const rgb = resolveCellColor(
+        avgR,
+        avgG,
+        avgB,
+        avgLum / 255,
+        settings.color,
+        parsedMono,
+        parsedDuoDark,
+        parsedDuoLight
+      );
+
+      cells[row * cols + col] = {
+        char: encodeBrailleMask(mask),
+        r: rgb.r,
+        g: rgb.g,
+        b: rgb.b,
+        hex: rgbToHex(rgb.r, rgb.g, rgb.b),
+        luminance: avgLum,
+      };
+    }
+  }
+
+  return {
+    cols,
+    rows,
+    cells,
+    background,
+    sourceWidth: source.width,
+    sourceHeight: source.height,
+  };
+}
+
+/**
  * Convert an RGBA ImageBuffer into a structured AsciiFrame using RenderSettings.
  */
 export function convertImageToAscii(
@@ -84,6 +184,10 @@ export function convertImageToAscii(
     settings.cols,
     settings.charAspectRatio
   );
+
+  if (settings.charset === 'braille' && !settings.filters.edgeDetection) {
+    return convertImageToBraille(source, settings, cols, rows);
+  }
 
   const ramp = resolveCharsetChars(settings.charset, settings.customCharset);
   const sampled = downsampleBuffer(source, cols, rows);
