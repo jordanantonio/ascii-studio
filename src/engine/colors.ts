@@ -149,3 +149,22 @@ export function resolveCellColor(
       return { r: srcR, g: srcG, b: srcB };
   }
 }
+
+/**
+ * Resolve the canvas background hex color for the current color settings.
+ */
+export function resolveBackgroundColor(settings: ColorSettings): string {
+  if (settings.background && /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(settings.background)) {
+    return settings.background;
+  }
+  const meta = COLOR_MODES.find((m) => m.id === settings.mode);
+  return meta?.defaultBackground ?? '#0a0b0e';
+}
+
+/**
+ * Format an RgbColor as CSS rgb(r, g, b).
+ */
+export function rgbToCss(color: RgbColor): string {
+  return `rgb(${color.r}, ${color.g}, ${color.b})`;
+}
+
