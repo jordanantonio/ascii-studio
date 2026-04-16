@@ -84,6 +84,10 @@ export function renderAsciiToCanvas(
   ctx.textBaseline = 'top';
   ctx.textAlign = 'left';
 
+  if (options.crtGlow) {
+    ctx.shadowBlur = Math.max(4, fontSize * 0.45);
+  }
+
   let lastColor = '';
   const { cols, rows, cells } = frame;
   const { cellWidth, cellHeight } = metrics;
@@ -100,6 +104,9 @@ export function renderAsciiToCanvas(
 
       if (cell.hex !== lastColor) {
         ctx.fillStyle = cell.hex;
+        if (options.crtGlow) {
+          ctx.shadowColor = cell.hex;
+        }
         lastColor = cell.hex;
       }
 
@@ -107,6 +114,38 @@ export function renderAsciiToCanvas(
     }
   }
 
+  if (options.crtGlow) {
+    ctx.shadowBlur = 0;
+    ctx.shadowColor = 'transparent';
+  }
+
+  if (options.crtScanlines) {
+    drawCrtOverlay(ctx, metrics.width, metrics.height);
+  }
+
   ctx.restore();
   return metrics;
+}
+
+/**
+ * Draw subtle CRT horizontal scanlines and radial corner vignette.
+ */
+function drawCrtOverlay(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number
+): void {
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+  for (let y = 0; y < height; y += 3) {
+    ctx.fillRect(0, y, width, 1);
+  }
+
+  const cx = width / 2;
+  const cy = height / 2;
+  const maxRadius = Math.sqrt(cx * cx + cy * cy);
+  const vignette = ctx.createRadialGradient(cx, cy, maxRadius * 0.55, cx, cy, maxRadius);
+  vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  vignette.addColorStop(1, 'rgba(0, 0, 0, 0.42)');
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, width, height);
 }
