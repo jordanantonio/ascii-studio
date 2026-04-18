@@ -96,21 +96,38 @@ export function renderAsciiToCanvas(
     const y = padding + row * cellHeight;
     const rowOffset = row * cols;
 
-    for (let col = 0; col < cols; col++) {
+    let col = 0;
+    while (col < cols) {
       const cell = cells[rowOffset + col];
       if (!cell || cell.char === ' ' || cell.char === '\u2800') {
+        col++;
         continue;
       }
 
-      if (cell.hex !== lastColor) {
-        ctx.fillStyle = cell.hex;
-        if (options.crtGlow) {
-          ctx.shadowColor = cell.hex;
+      const runColor = cell.hex;
+      const startCol = col;
+      let runText = cell.char;
+      col++;
+
+      // Batch consecutive cells sharing the exact same color into a single draw call
+      while (col < cols) {
+        const next = cells[rowOffset + col];
+        if (!next || next.char === ' ' || next.char === '\u2800' || next.hex !== runColor) {
+          break;
         }
-        lastColor = cell.hex;
+        runText += next.char;
+        col++;
       }
 
-      ctx.fillText(cell.char, padding + col * cellWidth, y);
+      if (runColor !== lastColor) {
+        ctx.fillStyle = runColor;
+        if (options.crtGlow) {
+          ctx.shadowColor = runColor;
+        }
+        lastColor = runColor;
+      }
+
+      ctx.fillText(runText, padding + startCol * cellWidth, y);
     }
   }
 
