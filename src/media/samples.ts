@@ -224,3 +224,41 @@ export function generatePlasmaWave(
   return { width, height, data };
 }
 
+/**
+ * Generate a procedural sample frame by SampleId and animation timestamp (seconds).
+ */
+export function generateSampleFrame(
+  id: SampleId,
+  width: number = 320,
+  height: number = 200,
+  time: number = 0
+): ImageBuffer {
+  switch (id) {
+    case 'torus':
+      return generateGeometricTorus(width, height, time);
+    case 'plasma':
+      return generatePlasmaWave(width, height, time);
+    case 'sphere':
+    default:
+      return generateGradientSphere(width, height, time);
+  }
+}
+
+/**
+ * Render an ImageBuffer onto a canvas (used for the before/after comparison overlay).
+ */
+export function drawImageBufferToCanvas(
+  canvas: HTMLCanvasElement,
+  buffer: ImageBuffer
+): void {
+  if (canvas.width !== buffer.width || canvas.height !== buffer.height) {
+    canvas.width = buffer.width;
+    canvas.height = buffer.height;
+  }
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const imgData = new ImageData(new Uint8ClampedArray(buffer.data), buffer.width, buffer.height);
+  ctx.putImageData(imgData, 0, 0);
+}
+
+
