@@ -97,3 +97,130 @@ export function generateGradientSphere(
 
   return { width, height, data };
 }
+
+/**
+ * Generate a rotating 3D geometric torus with z-buffer shading.
+ */
+export function generateGeometricTorus(
+  width: number = 320,
+  height: number = 200,
+  time: number = 0
+): ImageBuffer {
+  const data = new Uint8ClampedArray(width * height * 4);
+  const zBuf = new Float32Array(width * height).fill(-Infinity);
+
+  // Dark gradient background
+  for (let y = 0; y < height; y++) {
+    const grad = y / height;
+    for (let x = 0; x < width; x++) {
+      const idx = (y * width + x) * 4;
+      data[idx] = Math.round(8 + grad * 10);
+      data[idx + 1] = Math.round(10 + grad * 12);
+      data[idx + 2] = Math.round(18 + grad * 22);
+      data[idx + 3] = 255;
+    }
+  }
+
+  const R1 = 0.9; // tube radius
+  const R2 = 2.0; // major radius
+  const K2 = 5.2;
+  const K1 = Math.min(width, height) * K2 * 0.28;
+
+  const A = time * 0.9 + 0.6;
+  const B = time * 0.55 + 0.3;
+  const cosA = Math.cos(A);
+  const sinA = Math.sin(A);
+  const cosB = Math.cos(B);
+  const sinB = Math.sin(B);
+
+  const cx = width * 0.5;
+  const cy = height * 0.5;
+
+  const thetaSteps = 110;
+  const phiSteps = 220;
+
+  for (let ti = 0; ti < thetaSteps; ti++) {
+    const theta = (ti / thetaSteps) * Math.PI * 2;
+    const cosT = Math.cos(theta);
+    const sinT = Math.sin(theta);
+
+    for (let pi = 0; pi < phiSteps; pi++) {
+      const phi = (pi / phiSteps) * Math.PI * 2;
+      const cosP = Math.cos(phi);
+      const sinP = Math.sin(phi);
+
+      const circleX = R2 + R1 * cosT;
+      const circleY = R1 * sinT;
+
+      const x = circleX * (cosB * cosP + sinA * sinB * sinP) - circleY * cosA * sinB;
+      const y = circleX * (sinB * cosP - sinA * cosB * sinP) + circleY * cosA * cosB;
+      const z = K2 + cosA * circleX * sinP + circleY * sinA;
+      const ooz = 1 / z;
+
+      const xp = Math.round(cx + K1 * ooz * x);
+      const yp = Math.round(cy - K1 * ooz * y);
+
+      if (xp < 0 || xp >= width || yp < 0 || yp >= height) continue;
+
+      const pIdx = yp * width + xp;
+      if (ooz > zBuf[pIdx]) {
+        zBuf[pIdx] = ooz;
+
+        // Surface normal dot light direction
+        const L =
+          cosP * cosT * sinB -
+          cosA * cosT * sinP -
+          sinA * sinT +
+          cosB * (cosA * sinT - cosT * sinA * sinP);
+
+        const lum = Math.max(0.08, Math.min(1, (L + 1.2) / 2.2));
+        const idx = pIdx * 4;
+        data[idx] = Math.min(255, Math.round(40 + lum * 215));
+        data[idx + 1] = Math.min(255, Math.round(145 * lum + (sinT * 0.5 + 0.5) * 95 * lum));
+        data[idx + 2] = Math.min(255, Math.round(255 * lum));
+        data[idx + 3] = 255;
+      }
+    }
+  }
+
+  return { width, height, data };
+}
+
+/**
+ * Generate a vibrant procedural plasma wave interference pattern.
+ */
+export function generatePlasmaWave(
+  width: number = 320,
+  height: number = 200,
+  time: number = 0
+): ImageBuffer {
+  const data = new Uint8ClampedArray(width * height * 4);
+  const t = time * 1.1;
+
+  for (let y = 0; y < height; y++) {
+    const ny = (y / height) * 2 - 1;
+    for (let x = 0; x < width; x++) {
+      const nx = (x / width) * 2 - 1;
+
+      const v1 = Math.sin(nx * 4.2 + t);
+      const v2 = Math.sin(ny * 4.5 - t * 0.8);
+      const v3 = Math.sin((nx + ny) * 3.5 + t * 0.7);
+      const dist = Math.hypot(nx + Math.sin(t * 0.5) * 0.4, ny + Math.cos(t * 0.4) * 0.4);
+      const v4 = Math.sin(dist * 7.5 - t * 1.4);
+
+      const v = (v1 + v2 + v3 + v4) * 0.25; // [-1, 1]
+      const r = Math.round((Math.sin(v * Math.PI + 0.2) * 0.5 + 0.5) * 255);
+      const g = Math.round((Math.sin(v * Math.PI + 2.1) * 0.5 + 0.5) * 255);
+      const b = Math.round((Math.sin(v * Math.PI + 4.1) * 0.5 + 0.5) * 255);
+
+      const idx = (y * width + x) * 4;
+      data[idx] = r;
+      data[idx + 1] = g;
+      data[idx + 2] = b;
+      data[idx + 3] = 255;
+    }
+  }
+
+  return { width, height, data };
+}
+
