@@ -49,6 +49,9 @@ export class VideoFrameEngine {
     this.video.addEventListener('seeked', () => {
       this.captureCurrentFrame();
     });
+    this.video.addEventListener('timeupdate', () => {
+      this.emitState();
+    });
   }
 
   public async loadFile(file: File): Promise<VideoState> {

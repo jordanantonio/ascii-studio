@@ -53,6 +53,15 @@ export async function loadImageFromFile(file: File | Blob, name?: string): Promi
 }
 
 /**
+ * Safely revoke a previously created blob object URL.
+ */
+export function revokeMediaUrl(url?: string | null): void {
+  if (url && url.startsWith('blob:')) {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/**
  * Extract an image File from a ClipboardEvent (Ctrl+V / Cmd+V).
  */
 export function extractImageFromClipboard(event: ClipboardEvent): File | null {
