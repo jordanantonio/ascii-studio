@@ -57,3 +57,23 @@ export function frameToAnsi(
 
   return lines.join('\n') + '\n';
 }
+
+/**
+ * Copy 24-bit ANSI output directly to the clipboard.
+ */
+export async function copyAnsiToClipboard(
+  frame: AsciiFrame,
+  options: AnsiExportOptions = {}
+): Promise<boolean> {
+  const ansi = frameToAnsi(frame, options);
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(ansi);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
