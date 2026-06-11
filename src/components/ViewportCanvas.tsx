@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
+import { GripVertical, Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
 import { renderAsciiToCanvas, type AsciiFrame, type ImageBuffer, type RenderSettings } from '../engine';
 import type { ViewportState } from '../hooks/useViewport';
+import { drawImageBufferToCanvas } from '../media';
 
 interface ViewportCanvasProps {
   frame: AsciiFrame | null;
@@ -19,6 +20,7 @@ interface ViewportCanvasProps {
 
 export function ViewportCanvas({
   frame,
+  sourceBuffer,
   settings,
   viewport,
   canvasRef,
@@ -27,10 +29,14 @@ export function ViewportCanvas({
   onSetZoom,
   onPanBy,
   onResetViewport,
+  onSetSplitPosition,
 }: ViewportCanvasProps) {
   const [canvasDims, setCanvasDims] = useState({ width: 0, height: 0 });
   const [isPanning, setIsPanning] = useState(false);
+  const [isDraggingSplit, setIsDraggingSplit] = useState(false);
   const lastPointerRef = useRef({ x: 0, y: 0 });
+  const stageRef = useRef<HTMLDivElement>(null);
+  const sourceCanvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     if (!frame || !canvasRef.current) return;
@@ -42,6 +48,18 @@ export function ViewportCanvas({
     });
     setCanvasDims({ width: metrics.width, height: metrics.height });
   }, [frame, settings.fontSize, settings.lineHeight, settings.crtScanlines, settings.crtGlow, canvasRef]);
+
+  useEffect(() => {
+    if (!viewport.splitEnabled || !sourceBuffer || !sourceCanvasRef.current) return;
+    drawImageBufferToCanvas(sourceCanvasRef.current, sourceBuffer);
+  }, [viewport.splitEnabled, sourceBuffer]);
+
+  const updateSplitFromClientX = (clientX: number) => {
+    const rect = stageRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return;
+    const pct = ((clientX - rect.left) / rect.width) * 100;
+    onSetSplitPosition(pct);
+  };
 
   const handleWheel = (e: React.WheelEvent) => {
     e.preventDefault();
@@ -57,6 +75,10 @@ export function ViewportCanvas({
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
+    if (isDraggingSplit) {
+      updateSplitFromClientX(e.clientX);
+      return;
+    }
     if (!isPanning) return;
     const dx = e.clientX - lastPointerRef.current.x;
     const dy = e.clientY - lastPointerRef.current.y;
@@ -66,6 +88,7 @@ export function ViewportCanvas({
 
   const handlePointerUp = () => {
     setIsPanning(false);
+    setIsDraggingSplit(false);
   };
 
   return (
@@ -86,6 +109,7 @@ export function ViewportCanvas({
     >
       {/* Transformed Canvas Stage */}
       <div
+        ref={stageRef}
         className="relative shadow-2xl rounded-lg overflow-hidden border border-studio-border/80 transition-shadow"
         style={{
           transform: `translate3d(${viewport.panX}px, ${viewport.panY}px, 0) scale(${viewport.zoom})`,
@@ -102,6 +126,57 @@ export function ViewportCanvas({
             display: 'block',
           }}
         />
+
+        {/* Before / After Split Comparison Overlay */}
+        {viewport.splitEnabled && sourceBuffer && (
+          <>
+            <div
+              className="absolute inset-0 pointer-events-none overflow-hidden"
+              style={{
+                clipPath: `inset(0 ${100 - viewport.splitPosition}% 0 0)`,
+              }}
+            >
+              <canvas
+                ref={sourceCanvasRef}
+                className="w-full h-full object-fill block"
+              />
+              <span className="absolute top-2.5 left-2.5 rounded bg-black/70 border border-white/15 px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider text-slate-200">
+                Original
+              </span>
+            </div>
+
+            <span className="absolute top-2.5 right-2.5 rounded bg-black/70 border border-cyan-400/30 px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider text-cyan-300 pointer-events-none">
+              ASCII
+            </span>
+
+            {/* Draggable Divider Line */}
+            <div
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                setIsDraggingSplit(true);
+                (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                updateSplitFromClientX(e.clientX);
+              }}
+              onPointerMove={(e) => {
+                if (isDraggingSplit) {
+                  e.stopPropagation();
+                  updateSplitFromClientX(e.clientX);
+                }
+              }}
+              onPointerUp={(e) => {
+                e.stopPropagation();
+                setIsDraggingSplit(false);
+              }}
+              style={{ left: `${viewport.splitPosition}%` }}
+              className="absolute top-0 bottom-0 -translate-x-1/2 w-5 flex items-center justify-center cursor-ew-resize z-10 group"
+            >
+              <div className="w-0.5 h-full bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.8)]" />
+              <div className="absolute h-7 w-5 rounded-full bg-studio-panel border border-cyan-400 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                <GripVertical className="h-3.5 w-3.5 text-cyan-300" />
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
       {/* Floating Zoom Controls HUD */}
