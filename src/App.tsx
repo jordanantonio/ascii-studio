@@ -365,6 +365,14 @@ export default function App() {
     pushToast('Reset settings and viewport', 'info');
   }, [pushToast, resetSettings, resetViewport]);
 
+  const showShortcuts = useCallback(() => {
+    pushToast(
+      'Space (Play/Pause) • C (Copy) • I (Invert) • +/- (Zoom) • R (Reset) • ? (Help)',
+      'info',
+      5000
+    );
+  }, [pushToast]);
+
   // Global keyboard shortcuts
   const shortcutHandlers = useMemo(
     () => ({
@@ -377,8 +385,9 @@ export default function App() {
       onZoomIn: zoomIn,
       onZoomOut: zoomOut,
       onReset: handleResetAll,
+      onToggleHelp: showShortcuts,
     }),
-    [handleCopyText, handleResetAll, handleTogglePlay, pushToast, toggleInvert, zoomIn, zoomOut]
+    [handleCopyText, handleResetAll, handleTogglePlay, pushToast, showShortcuts, toggleInvert, zoomIn, zoomOut]
   );
   useKeyboardShortcuts(shortcutHandlers);
 
@@ -427,9 +436,7 @@ export default function App() {
           pushToast(`Applied preset: ${preset.name}`, 'info', 1800);
         }}
         onOpenPresetsDrawer={() => setPresetsOpen(true)}
-        onOpenShortcuts={() =>
-          pushToast('Shortcuts: Space (Play) • C (Copy) • I (Invert) • +/- (Zoom) • R (Reset)', 'info', 5000)
-        }
+        onOpenShortcuts={showShortcuts}
         hasFrame={frame !== null}
         isRecording={isRecording}
         onCopyText={() => void handleCopyText()}

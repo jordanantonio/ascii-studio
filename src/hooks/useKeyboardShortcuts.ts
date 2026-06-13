@@ -7,7 +7,7 @@ export interface StudioShortcutHandlers {
   onZoomIn: () => void;
   onZoomOut: () => void;
   onReset: () => void;
-  onToggleHelp?: () => void;
+  onToggleHelp: () => void;
 }
 
 /**
@@ -16,7 +16,7 @@ export interface StudioShortcutHandlers {
 export function useKeyboardShortcuts(handlers: StudioShortcutHandlers): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) {
+      if (event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) {
         return;
       }
 
@@ -33,6 +33,7 @@ export function useKeyboardShortcuts(handlers: StudioShortcutHandlers): void {
 
       switch (event.key) {
         case ' ':
+          if (target?.tagName === 'BUTTON') return;
           event.preventDefault();
           handlers.onTogglePlay();
           break;
@@ -63,7 +64,7 @@ export function useKeyboardShortcuts(handlers: StudioShortcutHandlers): void {
           break;
         case '?':
           event.preventDefault();
-          handlers.onToggleHelp?.();
+          handlers.onToggleHelp();
           break;
         default:
           break;
